@@ -10,6 +10,7 @@ import (
 	controlpolicies "github.com/minghao/project-filesystem-platform/internal/control/policies"
 	controlprojects "github.com/minghao/project-filesystem-platform/internal/control/projects"
 	controltemplates "github.com/minghao/project-filesystem-platform/internal/control/templates"
+	lockservice "github.com/minghao/project-filesystem-platform/internal/data/locks"
 	platformconfig "github.com/minghao/project-filesystem-platform/internal/platform/config"
 	platformmiddleware "github.com/minghao/project-filesystem-platform/internal/platform/http/middleware"
 	blobstore "github.com/minghao/project-filesystem-platform/internal/storage/blob"
@@ -44,16 +45,26 @@ func NewRouter(cfg platformconfig.Config, deps ...Dependencies) stdhttp.Handler 
 		policiesHandler := controlhandlers.NewPoliciesHandler(policiesService)
 		contentHandler := datahandlers.NewContentHandler(resolved.DB, resolved.BlobStore)
 		commitsHandler := datahandlers.NewCommitsHandler(versioning.NewCommitService(resolved.DB))
+		filesHandler := datahandlers.NewFilesHandler(versioning.NewReadService(resolved.DB))
+		locksHandler := datahandlers.NewLocksHandler(lockservice.NewService(resolved.DB))
 
 		mux.Handle("/projects", auth.Require(platformmiddleware.SurfaceControl, stdhttp.HandlerFunc(projectsHandler.HandleProjects)))
 		mux.Handle("/projects/", stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
-			if strings.HasSuffix(r.URL.Path, "/content-objects") || strings.HasSuffix(r.URL.Path, "/commits") {
+			if strings.HasSuffix(r.URL.Path, "/content-objects") || strings.HasSuffix(r.URL.Path, "/commits") || strings.Contains(r.URL.Path, "/files/") || strings.Contains(r.URL.Path, "/locks") {
 				auth.Require(platformmiddleware.SurfaceData, stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 					if strings.HasSuffix(r.URL.Path, "/content-objects") {
 						contentHandler.HandleContentObjects(w, r)
 						return
 					}
-					commitsHandler.HandleCommits(w, r)
+					if strings.HasSuffix(r.URL.Path, "/commits") {
+						commitsHandler.HandleCommits(w, r)
+						return
+					}
+					if strings.Contains(r.URL.Path, "/files/") {
+						filesHandler.HandleFiles(w, r)
+						return
+					}
+					locksHandler.HandleLocks(w, r)
 				})).ServeHTTP(w, r)
 				return
 			}

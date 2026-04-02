@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	platformdb "github.com/minghao/project-filesystem-platform/internal/platform/db"
+	workspacepolicy "github.com/minghao/project-filesystem-platform/internal/workspace/policy"
 )
 
 var versionCounter uint64
@@ -131,6 +132,34 @@ func (s CommitService) Commit(ctx context.Context, projectID string, req CommitR
 					where logical_file_id = $1
 				`, logicalFileID, op.Path); err != nil {
 					return err
+				}
+			}
+
+			var nodePolicy workspacepolicy.NodePolicy
+			if err := json.Unmarshal(policyJSON, &nodePolicy); err != nil {
+				return err
+			}
+			if nodePolicy.LockPolicy == "required" {
+				if strings.TrimSpace(op.LockToken) == "" {
+					return LockRequiredError{Path: op.Path}
+				}
+
+				var valid bool
+				if err := tx.QueryRow(ctx, `
+					select exists(
+						select 1
+						from file_locks
+						where project_id = $1
+						  and path = $2
+						  and token = $3
+						  and status = 'active'
+						  and expires_at > now()
+					)
+				`, projectID, op.Path, op.LockToken).Scan(&valid); err != nil {
+					return err
+				}
+				if !valid {
+					return LockRequiredError{Path: op.Path}
 				}
 			}
 

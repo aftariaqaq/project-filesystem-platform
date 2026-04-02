@@ -20,6 +20,7 @@ type CommitOperation struct {
 	Path              string `json:"path"`
 	ContentRef        string `json:"content_ref"`
 	BaseFileVersionID string `json:"base_file_version_id"`
+	LockToken         string `json:"lock_token"`
 }
 
 type CommitResult struct {
@@ -39,4 +40,12 @@ func (e ConflictError) Error() string {
 		return e.Message
 	}
 	return "conflict detected; commit rejected"
+}
+
+type LockRequiredError struct {
+	Path string
+}
+
+func (e LockRequiredError) Error() string {
+	return "lock required for path " + e.Path
 }

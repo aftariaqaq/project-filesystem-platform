@@ -49,6 +49,18 @@ func (h CommitsHandler) HandleCommits(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var lockRequired versioning.LockRequiredError
+		if errors.As(err, &lockRequired) {
+			writeDataJSON(w, http.StatusConflict, map[string]any{
+				"status": "error",
+				"error": map[string]any{
+					"code":    "lock_required",
+					"message": lockRequired.Error(),
+				},
+			})
+			return
+		}
+
 		status := http.StatusInternalServerError
 		code := "internal_error"
 		if strings.Contains(err.Error(), "required") {
