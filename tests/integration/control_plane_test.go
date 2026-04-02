@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	platformconfig "github.com/minghao/project-filesystem-platform/internal/platform/config"
 	platformhttp "github.com/minghao/project-filesystem-platform/internal/platform/http"
 )
@@ -65,6 +67,12 @@ func newControlPlaneServer(t *testing.T) http.Handler {
 
 	db := newTestDB(t)
 	applyMigrations(t, db)
+
+	return newControlPlaneServerWithDB(t, db)
+}
+
+func newControlPlaneServerWithDB(t *testing.T, db *pgxpool.Pool) http.Handler {
+	t.Helper()
 
 	cfg := platformconfig.Config{
 		APIAddr:         "127.0.0.1:0",

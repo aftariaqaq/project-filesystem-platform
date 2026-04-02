@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -14,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	platformdb "github.com/minghao/project-filesystem-platform/internal/platform/db"
+	workspacepolicy "github.com/minghao/project-filesystem-platform/internal/workspace/policy"
+	workspacetree "github.com/minghao/project-filesystem-platform/internal/workspace/tree"
 )
 
 var idCounter uint64
@@ -52,18 +53,8 @@ type Node struct {
 	Children   []Node     `json:"children"`
 }
 
-type ACLEntry struct {
-	SubjectType string   `json:"subject_type"`
-	Subject     string   `json:"subject"`
-	Permissions []string `json:"permissions"`
-}
-
-type NodePolicy struct {
-	ContentType   string `json:"content_type"`
-	SyncMode      string `json:"sync_mode"`
-	VersionPolicy string `json:"version_policy"`
-	LockPolicy    string `json:"lock_policy"`
-}
+type ACLEntry = workspacepolicy.ACLRule
+type NodePolicy = workspacepolicy.NodePolicy
 
 func NewService(db *pgxpool.Pool) Service {
 	return Service{db: db}
@@ -88,7 +79,7 @@ func (s Service) ApplyInitialTemplate(ctx context.Context, projectID string, tpl
 		return nil, err
 	}
 
-	nodes := flattenNodes(tpl.WorkspaceTemplate.Defaults, tpl.WorkspaceTemplate.Nodes, "")
+	nodes := workspacetree.Service{}.MaterializeTemplateNodes(tpl.WorkspaceTemplate.Defaults, convertTemplateNodes(tpl.WorkspaceTemplate.Nodes))
 
 	err = platformdb.WithTx(ctx, s.db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
@@ -149,52 +140,16 @@ func (s Service) ApplyInitialTemplate(ctx context.Context, projectID string, tpl
 	return result, nil
 }
 
-type materializedNode struct {
-	Path            string
-	ParentPath      string
-	EntryType       string
-	ACL             []ACLEntry
-	EffectivePolicy NodePolicy
-}
-
-func flattenNodes(defaults NodePolicy, nodes []Node, parentPath string) []materializedNode {
-	var result []materializedNode
+func convertTemplateNodes(nodes []Node) []workspacetree.TemplateNode {
+	result := make([]workspacetree.TemplateNode, 0, len(nodes))
 	for _, node := range nodes {
-		effective := mergePolicy(defaults, node.Policies)
-		parent := parentPath
-		if parent == "" {
-			parent = path.Dir(node.Path)
-			if parent == "." {
-				parent = "/"
-			}
-		}
-
-		result = append(result, materializedNode{
-			Path:            node.Path,
-			ParentPath:      parent,
-			EntryType:       node.Type,
-			ACL:             node.ACL,
-			EffectivePolicy: effective,
+		result = append(result, workspacetree.TemplateNode{
+			Path:     node.Path,
+			Type:     node.Type,
+			ACL:      node.ACL,
+			Policies: node.Policies,
+			Children: convertTemplateNodes(node.Children),
 		})
-
-		result = append(result, flattenNodes(effective, node.Children, node.Path)...)
-	}
-	return result
-}
-
-func mergePolicy(defaults, override NodePolicy) NodePolicy {
-	result := defaults
-	if override.ContentType != "" {
-		result.ContentType = override.ContentType
-	}
-	if override.SyncMode != "" {
-		result.SyncMode = override.SyncMode
-	}
-	if override.VersionPolicy != "" {
-		result.VersionPolicy = override.VersionPolicy
-	}
-	if override.LockPolicy != "" {
-		result.LockPolicy = override.LockPolicy
 	}
 	return result
 }
