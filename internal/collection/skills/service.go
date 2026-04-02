@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/minghao/project-filesystem-platform/internal/outbox"
 	platformdb "github.com/minghao/project-filesystem-platform/internal/platform/db"
 )
 
@@ -76,19 +77,11 @@ func (s Service) Submit(ctx context.Context, projectID string, manifest Submissi
 			return err
 		}
 
-		eventID := nextSubmissionID("evt")
-		payload, err := json.Marshal(map[string]any{
+		payload := map[string]any{
 			"submission_id": result.SubmissionID,
 			"project_id":    projectID,
-		})
-		if err != nil {
-			return err
 		}
-
-		if _, err := tx.Exec(ctx, `
-			insert into outbox_events (event_id, project_id, event_type, payload_json, status)
-			values ($1, $2, $3, $4::jsonb, 'pending')
-		`, eventID, projectID, "skill_submission_received", payload); err != nil {
+		if err := outbox.Publish(ctx, tx, projectID, "skill_submission_received", payload); err != nil {
 			return err
 		}
 

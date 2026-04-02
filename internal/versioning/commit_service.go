@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/minghao/project-filesystem-platform/internal/outbox"
 	platformdb "github.com/minghao/project-filesystem-platform/internal/platform/db"
 	workspacepolicy "github.com/minghao/project-filesystem-platform/internal/workspace/policy"
 )
@@ -217,6 +218,14 @@ func (s CommitService) Commit(ctx context.Context, projectID string, req CommitR
 			set current_snapshot_id = $2, updated_at = now()
 			where project_id = $1
 		`, projectID, result.ResultSnapshotID); err != nil {
+			return err
+		}
+
+		if err := outbox.Publish(ctx, tx, projectID, "workspace_commit_logged", map[string]any{
+			"change_set_id":      result.ChangeSetID,
+			"result_snapshot_id": result.ResultSnapshotID,
+			"message":            req.Message,
+		}); err != nil {
 			return err
 		}
 

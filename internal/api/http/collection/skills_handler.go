@@ -1,6 +1,7 @@
 package collection
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -8,12 +9,17 @@ import (
 	collectionskills "github.com/minghao/project-filesystem-platform/internal/collection/skills"
 )
 
-type SkillsHandler struct {
-	skills collectionskills.Service
+type outboxRunner interface {
+	RunPending(context.Context) error
 }
 
-func NewSkillsHandler(skills collectionskills.Service) SkillsHandler {
-	return SkillsHandler{skills: skills}
+type SkillsHandler struct {
+	skills collectionskills.Service
+	worker outboxRunner
+}
+
+func NewSkillsHandler(skills collectionskills.Service, worker outboxRunner) SkillsHandler {
+	return SkillsHandler{skills: skills, worker: worker}
 }
 
 func (h SkillsHandler) HandleSkills(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +50,9 @@ func (h SkillsHandler) HandleSkills(w http.ResponseWriter, r *http.Request) {
 		}
 
 		writeCollectionJSON(w, http.StatusCreated, result)
+		if h.worker != nil {
+			go h.worker.RunPending(context.Background())
+		}
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}

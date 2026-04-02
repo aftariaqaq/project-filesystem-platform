@@ -1,6 +1,7 @@
 package data
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,12 +10,17 @@ import (
 	versioning "github.com/minghao/project-filesystem-platform/internal/versioning"
 )
 
-type CommitsHandler struct {
-	commits versioning.CommitService
+type outboxRunner interface {
+	RunPending(context.Context) error
 }
 
-func NewCommitsHandler(commits versioning.CommitService) CommitsHandler {
-	return CommitsHandler{commits: commits}
+type CommitsHandler struct {
+	commits versioning.CommitService
+	worker  outboxRunner
+}
+
+func NewCommitsHandler(commits versioning.CommitService, worker outboxRunner) CommitsHandler {
+	return CommitsHandler{commits: commits, worker: worker}
 }
 
 func (h CommitsHandler) HandleCommits(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +78,9 @@ func (h CommitsHandler) HandleCommits(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeDataJSON(w, http.StatusCreated, result)
+	if h.worker != nil {
+		go h.worker.RunPending(context.Background())
+	}
 }
 
 func writeDataJSON(w http.ResponseWriter, status int, payload any) {
