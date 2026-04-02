@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +14,8 @@ import (
 
 	platformdb "github.com/minghao/project-filesystem-platform/internal/platform/db"
 )
+
+var testDBCounter uint64
 
 func TestSchemaCreatesCoreTables(t *testing.T) {
 	db := newTestDB(t)
@@ -35,7 +38,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(adminDB.Close)
 
-	dbName := fmt.Sprintf("platform_test_%d", time.Now().UnixNano())
+	dbName := fmt.Sprintf("platform_test_%d_%d", time.Now().UnixNano(), atomic.AddUint64(&testDBCounter, 1))
 	if _, err := adminDB.Exec(ctx, "create database "+dbName); err != nil {
 		t.Fatalf("create database: %v", err)
 	}

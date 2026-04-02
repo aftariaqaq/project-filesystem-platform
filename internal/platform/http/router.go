@@ -5,8 +5,10 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	collectionhandlers "github.com/minghao/project-filesystem-platform/internal/api/http/collection"
 	controlhandlers "github.com/minghao/project-filesystem-platform/internal/api/http/control"
 	datahandlers "github.com/minghao/project-filesystem-platform/internal/api/http/data"
+	collectionskills "github.com/minghao/project-filesystem-platform/internal/collection/skills"
 	controlpolicies "github.com/minghao/project-filesystem-platform/internal/control/policies"
 	controlprojects "github.com/minghao/project-filesystem-platform/internal/control/projects"
 	controltemplates "github.com/minghao/project-filesystem-platform/internal/control/templates"
@@ -47,9 +49,17 @@ func NewRouter(cfg platformconfig.Config, deps ...Dependencies) stdhttp.Handler 
 		commitsHandler := datahandlers.NewCommitsHandler(versioning.NewCommitService(resolved.DB))
 		filesHandler := datahandlers.NewFilesHandler(versioning.NewReadService(resolved.DB))
 		locksHandler := datahandlers.NewLocksHandler(lockservice.NewService(resolved.DB))
+		skillsHandler := collectionhandlers.NewSkillsHandler(collectionskills.NewService(resolved.DB))
 
 		mux.Handle("/projects", auth.Require(platformmiddleware.SurfaceControl, stdhttp.HandlerFunc(projectsHandler.HandleProjects)))
 		mux.Handle("/projects/", stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+			if strings.Contains(r.URL.Path, "/skills/submissions") {
+				auth.Require(platformmiddleware.SurfaceCollection, stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+					skillsHandler.HandleSkills(w, r)
+				})).ServeHTTP(w, r)
+				return
+			}
+
 			if strings.HasSuffix(r.URL.Path, "/content-objects") || strings.HasSuffix(r.URL.Path, "/commits") || strings.Contains(r.URL.Path, "/files/") || strings.Contains(r.URL.Path, "/locks") {
 				auth.Require(platformmiddleware.SurfaceData, stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 					if strings.HasSuffix(r.URL.Path, "/content-objects") {
