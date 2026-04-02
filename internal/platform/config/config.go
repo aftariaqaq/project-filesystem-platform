@@ -12,6 +12,7 @@ const (
 
 type Config struct {
 	APIAddr         string
+	DatabaseURL     string
 	ControlPlaneKey string
 	DataPlaneKey    string
 	CollectionKey   string
@@ -21,6 +22,7 @@ type Config struct {
 func MustLoad() Config {
 	return Config{
 		APIAddr:         envOrDefault("PLATFORM_API_ADDR", defaultAPIAddr),
+		DatabaseURL:     os.Getenv("PLATFORM_DATABASE_URL"),
 		ControlPlaneKey: envOrDefault("PLATFORM_CONTROL_TOKEN", defaultControlKey),
 		DataPlaneKey:    envOrDefault("PLATFORM_DATA_TOKEN", defaultDataKey),
 		CollectionKey:   envOrDefault("PLATFORM_COLLECTION_TOKEN", defaultCollectionKey),
