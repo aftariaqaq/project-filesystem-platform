@@ -80,7 +80,7 @@ func newControlPlaneServerWithDB(t *testing.T, db *pgxpool.Pool) http.Handler {
 		DataPlaneKey:    "data-token",
 		CollectionKey:   "collection-token",
 		AdminKey:        "admin-token",
-		DatabaseURL:     "postgres://platform:platform@127.0.0.1:5432/postgres?sslmode=disable",
+		DatabaseURL:     testAdminDSN(),
 	}
 
 	return platformhttp.NewRouter(cfg, platformhttp.Dependencies{DB: db})

@@ -31,7 +31,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
 	ctx := context.Background()
-	adminDSN := "postgres://platform:platform@127.0.0.1:5432/postgres?sslmode=disable"
+	adminDSN := testAdminDSN()
 	adminDB, err := platformdb.Open(ctx, adminDSN)
 	if err != nil {
 		t.Fatalf("open admin db: %v", err)
@@ -43,7 +43,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("create database: %v", err)
 	}
 
-	testDSN := fmt.Sprintf("postgres://platform:platform@127.0.0.1:5432/%s?sslmode=disable", dbName)
+	testDSN := testDatabaseDSN(dbName)
 	testDB, err := platformdb.Open(ctx, testDSN)
 	if err != nil {
 		t.Fatalf("open test db: %v", err)
@@ -94,4 +94,18 @@ func assertTableExists(t *testing.T, db *pgxpool.Pool, table string) {
 	if found == "" || !strings.HasSuffix(found, table) {
 		t.Fatalf("expected table %s to exist, got %q", table, found)
 	}
+}
+
+func testAdminDSN() string {
+	if value := os.Getenv("PLATFORM_TEST_ADMIN_DSN"); value != "" {
+		return value
+	}
+	return "postgres://platform:platform@127.0.0.1:9425/postgres?sslmode=disable"
+}
+
+func testDatabaseDSN(dbName string) string {
+	if template := os.Getenv("PLATFORM_TEST_DATABASE_DSN_TEMPLATE"); template != "" {
+		return fmt.Sprintf(template, dbName)
+	}
+	return fmt.Sprintf("postgres://platform:platform@127.0.0.1:9425/%s?sslmode=disable", dbName)
 }

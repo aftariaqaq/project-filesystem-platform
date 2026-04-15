@@ -18,6 +18,63 @@ func TestReadCurrentFileByPath(t *testing.T) {
 	}
 }
 
+func TestListChildrenReturnsDirectChildrenOnly(t *testing.T) {
+	ctx := newSeededProject(t)
+
+	children := listChildren(t, ctx.Handler, ctx.ProjectID, "/workspace")
+	if len(children) != 1 {
+		t.Fatalf("expected 1 direct child, got %d", len(children))
+	}
+	if children[0].Path != "/workspace/工勘" {
+		t.Fatalf("unexpected child path: %s", children[0].Path)
+	}
+	if children[0].EntryType != "directory" {
+		t.Fatalf("expected directory child, got %s", children[0].EntryType)
+	}
+}
+
+func TestTreeReturnsRecursiveSubtree(t *testing.T) {
+	ctx := newSeededProject(t)
+
+	tree := getTree(t, ctx.Handler, ctx.ProjectID, "/workspace")
+	if tree.Path != "/workspace" {
+		t.Fatalf("unexpected tree root path: %s", tree.Path)
+	}
+	if tree.EntryType != "directory" {
+		t.Fatalf("expected directory root, got %s", tree.EntryType)
+	}
+	if len(tree.Children) != 1 {
+		t.Fatalf("expected 1 top-level child, got %d", len(tree.Children))
+	}
+
+	survey := tree.Children[0]
+	if survey.Path != "/workspace/工勘" {
+		t.Fatalf("unexpected survey path: %s", survey.Path)
+	}
+	if len(survey.Children) != 1 {
+		t.Fatalf("expected 1 nested child under survey, got %d", len(survey.Children))
+	}
+
+	structured := survey.Children[0]
+	if structured.Path != "/workspace/工勘/结构化数据" {
+		t.Fatalf("unexpected structured path: %s", structured.Path)
+	}
+	if len(structured.Children) != 1 {
+		t.Fatalf("expected 1 file under structured data, got %d", len(structured.Children))
+	}
+
+	file := structured.Children[0]
+	if file.Path != "/workspace/工勘/结构化数据/site-A.json" {
+		t.Fatalf("unexpected file path: %s", file.Path)
+	}
+	if file.EntryType != "file" {
+		t.Fatalf("expected file node, got %s", file.EntryType)
+	}
+	if file.FileVersionID == "" {
+		t.Fatal("expected file_version_id on tree leaf")
+	}
+}
+
 func TestRequiredLockBlocksCommit(t *testing.T) {
 	ctx := newProjectContextWithTemplate(t, true)
 
@@ -62,6 +119,13 @@ func TestAcquireRenewReleaseLock(t *testing.T) {
 type fileByPathResponse struct {
 	Path          string `json:"path"`
 	FileVersionID string `json:"file_version_id"`
+}
+
+type fileNodeResponse struct {
+	Path          string             `json:"path"`
+	EntryType     string             `json:"entry_type"`
+	FileVersionID string             `json:"file_version_id"`
+	Children      []fileNodeResponse `json:"children"`
 }
 
 type lockResponse struct {
@@ -122,6 +186,36 @@ func getFileByPath(t *testing.T, handler http.Handler, projectID, filePath strin
 	var body fileByPathResponse
 	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode file by path response: %v", err)
+	}
+	return body
+}
+
+func listChildren(t *testing.T, handler http.Handler, projectID, filePath string) []fileNodeResponse {
+	t.Helper()
+
+	resp := dataPlaneRequest(t, handler, http.MethodGet, "/projects/"+projectID+"/files/children?path="+filePath, nil)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var body []fileNodeResponse
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode children response: %v", err)
+	}
+	return body
+}
+
+func getTree(t *testing.T, handler http.Handler, projectID, filePath string) fileNodeResponse {
+	t.Helper()
+
+	resp := dataPlaneRequest(t, handler, http.MethodGet, "/projects/"+projectID+"/files/tree?path="+filePath, nil)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var body fileNodeResponse
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode tree response: %v", err)
 	}
 	return body
 }

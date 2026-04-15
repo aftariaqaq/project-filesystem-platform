@@ -1,0 +1,11 @@
+services:
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_DEFAULT_API_BASE_URL: /api
+    image: project-filesystem-frontend:local
+    ports:
+      - "9430:80"
+    restart: unless-stopped

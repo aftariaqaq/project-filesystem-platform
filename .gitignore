@@ -1,1 +1,15 @@
 .worktrees/
+.env
+.env.*
+!.env.example
+dist/
+*.zip
+*.7z
+docs.zip
+docs/docs.zip
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/*.tsbuildinfo
+fs-console-web/node_modules/
+fs-console-web/dist/

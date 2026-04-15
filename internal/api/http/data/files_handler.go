@@ -40,6 +40,22 @@ func (h FilesHandler) HandleFiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeDataJSON(w, http.StatusOK, history)
+	case r.Method == http.MethodGet && parts[3] == "children":
+		path := r.URL.Query().Get("path")
+		children, err := h.reads.ListChildren(r.Context(), parts[1], path, r.URL.Query().Get("snapshot_id"))
+		if err != nil {
+			writeDataError(w, http.StatusInternalServerError, "internal_error", err.Error())
+			return
+		}
+		writeDataJSON(w, http.StatusOK, children)
+	case r.Method == http.MethodGet && parts[3] == "tree":
+		path := r.URL.Query().Get("path")
+		tree, err := h.reads.Tree(r.Context(), parts[1], path, r.URL.Query().Get("snapshot_id"))
+		if err != nil {
+			writeDataError(w, http.StatusInternalServerError, "internal_error", err.Error())
+			return
+		}
+		writeDataJSON(w, http.StatusOK, tree)
 	case r.Method == http.MethodPost && parts[3] == "batch-get-latest":
 		var req versioning.BatchLatestRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

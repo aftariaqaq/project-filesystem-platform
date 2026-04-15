@@ -1,0 +1,5 @@
+.git
+.worktrees
+dist
+deploy/offline-arm64/package
+data

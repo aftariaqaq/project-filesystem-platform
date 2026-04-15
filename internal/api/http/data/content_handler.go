@@ -54,7 +54,7 @@ func (h ContentHandler) HandleContentObjects(w http.ResponseWriter, r *http.Requ
 		insert into content_objects (content_ref, checksum, content_type, size_bytes, blob_path)
 		values ($1, $2, $3, $4, $5)
 		on conflict (content_ref) do nothing
-	`, object.ContentRef, object.Checksum, object.ContentType, object.Size, "memory://"+object.ContentRef); err != nil {
+	`, object.ContentRef, object.Checksum, object.ContentType, object.Size, object.BlobPath); err != nil {
 		writeDataError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}

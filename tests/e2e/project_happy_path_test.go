@@ -82,7 +82,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
 	ctx := context.Background()
-	adminDB, err := platformdb.Open(ctx, "postgres://platform:platform@127.0.0.1:5432/postgres?sslmode=disable")
+	adminDB, err := platformdb.Open(ctx, testAdminDSN())
 	if err != nil {
 		t.Fatalf("open admin db: %v", err)
 	}
@@ -93,7 +93,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("create database: %v", err)
 	}
 
-	db, err := platformdb.Open(ctx, fmt.Sprintf("postgres://platform:platform@127.0.0.1:5432/%s?sslmode=disable", dbName))
+	db, err := platformdb.Open(ctx, testDatabaseDSN(dbName))
 	if err != nil {
 		t.Fatalf("open test db: %v", err)
 	}
@@ -318,4 +318,18 @@ func sampleSkillManifest(localSkillID, revision string) map[string]any {
 		"classification":      "new_skill_candidate",
 		"manifest_version":    1,
 	}
+}
+
+func testAdminDSN() string {
+	if value := os.Getenv("PLATFORM_TEST_ADMIN_DSN"); value != "" {
+		return value
+	}
+	return "postgres://platform:platform@127.0.0.1:9425/postgres?sslmode=disable"
+}
+
+func testDatabaseDSN(dbName string) string {
+	if template := os.Getenv("PLATFORM_TEST_DATABASE_DSN_TEMPLATE"); template != "" {
+		return fmt.Sprintf(template, dbName)
+	}
+	return fmt.Sprintf("postgres://platform:platform@127.0.0.1:9425/%s?sslmode=disable", dbName)
 }
